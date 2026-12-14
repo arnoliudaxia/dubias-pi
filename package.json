@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": { "dubias-pi": "./dubias-pi.mjs" },
+  "files": ["dubias-pi.mjs", "vendor/challenge-browser.js", "vendor/LICENSE"],
   "engines": { "node": ">=22.19.0" },
   "scripts": { "detect": "node dubias-pi.mjs", "test": "node --test" },
   "dependencies": { "lmfpd": "0.0.1797250112898" }

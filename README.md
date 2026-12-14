@@ -4,7 +4,13 @@
 
 ## 运行
 
-需要 Node.js ≥22.19、npm，以及已安装且能调用目标模型的 Pi。在本目录运行：
+需要 Node.js ≥22.19、npm，以及已安装且能调用目标模型的 Pi。不用克隆仓库，可直接运行：
+
+```sh
+npx --yes github:arnoliudaxia/dubias-pi --provider 'YOUR_PROVIDER' --model 'YOUR_MODEL_ID' --thinking off
+```
+
+首次执行会从 GitHub 获取代码并安装依赖。想固定可复现版本，在仓库名后加 `#<commit>`。已克隆仓库的开发者也可在源码目录运行：
 
 ```sh
 npm ci

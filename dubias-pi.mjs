@@ -2,16 +2,17 @@
 import { execFile } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { delimiter, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { generateChallenges } from './vendor/challenge-browser.js';
 
 const run = promisify(execFile);
+const require = createRequire(import.meta.url);
 const UPSTREAM = '06e0758ee15309c7581ef76c3698e4b24609f548';
 const FPD_VERSION = '0.0.1797250112898';
 const THINKING = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-const USAGE = `Usage: node dubias-pi.mjs --provider NAME --model ID [--thinking off] [--out NEW_DIRECTORY]
+const USAGE = `Usage: dubias-pi --provider NAME --model ID [--thinking off] [--out NEW_DIRECTORY]
 
 Makes 3 independent Pi model requests (may consume quota), then scores locally.
   --timeout-ms N    Per-request process deadline (default 120000)
@@ -94,9 +95,12 @@ async function main() {
   const timeout = Number(options['timeout-ms']);
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 2147483647) throw new Error('Invalid --timeout-ms.');
   const pi = findPi(options['pi-entry']);
-  const bundledFpd = fileURLToPath(new URL('./node_modules/lmfpd/bin/fpd.js', import.meta.url));
-  if (!options['fpd-entry'] && !existsSync(bundledFpd)) throw new Error('Missing fpd. Run npm ci in the program directory.');
-  const fpd = nodeEntry(options['fpd-entry'] ?? bundledFpd);
+  let fpdEntry = options['fpd-entry'];
+  if (!fpdEntry) {
+    try { fpdEntry = require.resolve('lmfpd/bin/fpd.js'); }
+    catch { throw new Error('Missing fpd. Reinstall the package, or run npm ci in the source directory.'); }
+  }
+  const fpd = nodeEntry(fpdEntry);
   const out = options.out ? resolve(options.out) : await mkdtemp(resolve('dubias-run-'));
   if (options.out) await mkdir(out);
   const save = (name, value) => writeFile(join(out, name), JSON.stringify(value, null, 2) + '\n', { flag: 'wx' });
