@@ -1,0 +1,11 @@
+node_modules/
+dubias-run-*/
+# Run artifacts, including when --out uses a custom directory name.
+challenges.json
+answers.json
+run.json
+score.json
+*.jsonl
+*.log
+.env
+.env.*
