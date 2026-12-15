@@ -126,3 +126,58 @@ test('returns nonzero and never calls fpd when all Pi processes fail', async (t)
   assert.equal((await piCalls()).length, 3);
   await assert.rejects(readFile(join(root, 'fpd-called')), { code: 'ENOENT' });
 });
+
+const flakyPi = String.raw`
+import { writeFile } from 'node:fs/promises';
+
+for await (const chunk of process.stdin) throw new Error('Expected empty stdin');
+
+const argv = process.argv.slice(2);
+const prompt = argv[argv.indexOf('--') + 1];
+let hash = 0;
+for (const char of prompt) hash = (hash * 31 + char.codePointAt(0)) % 9973;
+const marker = new URL('./flaky-' + hash + '.json', import.meta.url);
+try {
+  await writeFile(marker, '', { flag: 'wx' });
+} catch (error) {
+  if (error.code !== 'EEXIST') throw error;
+  const message = { role: 'assistant', content: [{ type: 'text', text: 'ok' }], stopReason: 'stop' };
+  process.stdout.write(JSON.stringify({ type: 'message_end', message }) + '\n');
+  process.exit(0);
+}
+process.stderr.write('Error: Unknown provider "flaky"\n');
+process.exit(3);
+`;
+
+test('retries once with --retries and reports the raw Pi error', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'dubias 重试 '));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const piEntry = join(root, 'flaky pi.mjs');
+  const fpdEntry = join(root, 'fake fpd.mjs');
+  const out = join(root, '评分 输出');
+  await Promise.all([writeFile(piEntry, flakyPi), writeFile(fpdEntry, fakeFpd)]);
+  const { stdout, stderr } = await exec(process.execPath, [
+    cli, '--provider', provider, '--model', model, '--out', out, '--retries', '1',
+    '--pi-entry', piEntry, '--fpd-entry', fpdEntry, '--timeout-ms', '7500',
+  ], { timeout: 20000 });
+  assert.equal(JSON.parse(stdout).answers, 3);
+  const run = await readJson(join(out, 'run.json'));
+  assert.ok(run.samples.every((sample) => sample.status === 'answered' && sample.attempts === 2));
+  assert.match(stderr, /attempt 1 failed .*Pi process failed \(3\).*Unknown provider/);
+});
+
+test('surfaces the Pi error text when every request fails', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'dubias 报错 '));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const piEntry = join(root, 'flaky pi.mjs');
+  const fpdEntry = join(root, 'fake fpd.mjs');
+  await Promise.all([writeFile(piEntry, flakyPi), writeFile(fpdEntry, fakeFpd)]);
+  await assert.rejects(exec(process.execPath, [
+    cli, '--provider', provider, '--model', model, '--out', join(root, 'out'),
+    '--pi-entry', piEntry, '--fpd-entry', fpdEntry, '--timeout-ms', '7500',
+  ], { timeout: 20000 }), (error) => {
+    assert.ok(Number.isInteger(error.code) && error.code !== 0);
+    assert.match(error.stderr, /Pi process failed \(3\): Error: Unknown provider "flaky"/);
+    return true;
+  });
+});
