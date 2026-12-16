@@ -7,14 +7,14 @@
 需要 Node.js ≥22.19、npm，以及已安装且能调用目标模型的 Pi。不用克隆仓库，可直接运行：
 
 ```sh
-npx --yes github:arnoliudaxia/dubias-pi --provider 'YOUR_PROVIDER' --model 'YOUR_MODEL_ID' --thinking off
+npx --yes github:arnoliudaxia/dubias-pi --provider "YOUR_PROVIDER" --model "YOUR_MODEL_ID" --thinking off
 ```
 
 首次执行会从 GitHub 获取代码并安装依赖。想固定可复现版本，在仓库名后加 `#<commit>`。已克隆仓库的开发者也可在源码目录运行：
 
 ```sh
 npm ci
-node dubias-pi.mjs --provider 'YOUR_PROVIDER' --model 'YOUR_MODEL_ID' --thinking off
+node dubias-pi.mjs --provider "YOUR_PROVIDER" --model "YOUR_MODEL_ID" --thinking off
 ```
 
 将示例中的占位符替换为你的 Pi 配置。可用 `pi --list-models` 查看本机配置的渠道和模型。
